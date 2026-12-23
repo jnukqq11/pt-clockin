@@ -1,5 +1,5 @@
 /* pt-clockin 離線快取：網路優先，沒網路時用上次成功載入的版本 */
-var CACHE = 'pt-clockin-v2';
+var CACHE = 'pt-clockin-v3';
 var CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', function (event) {
