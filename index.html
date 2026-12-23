@@ -1,553 +1,1063 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>工時日誌 & 打卡助理</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body { background-color: #0f172a; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    .glass-card { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
-    .calendar-day { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 0.75rem; transition: all 0.2s; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>工時日誌 &amp; 打卡助理</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="工時日誌">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#0f172a; color:#f8fafc; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans TC",sans-serif; min-height:100vh; padding:16px 16px 40px; display:flex; flex-direction:column; align-items:center; }
+  button { font:inherit; cursor:pointer; }
+  button:active { transform:scale(.97); }
+  .wrap { width:100%; max-width:448px; display:flex; flex-direction:column; gap:16px; }
+  .glass { background:rgba(30,41,59,.72); border:1px solid rgba(255,255,255,.08); border-radius:24px; box-shadow:0 18px 40px rgba(0,0,0,.35); }
+  .header { display:flex; justify-content:space-between; align-items:center; padding:8px 4px; gap:12px; }
+  h1 { margin:0; font-size:20px; font-weight:900; color:#60a5fa; letter-spacing:.02em; display:flex; align-items:center; gap:8px; }
+  .sub { margin:4px 0 0; font-size:12px; color:#94a3b8; }
+  .btn { border:0; border-radius:10px; padding:7px 12px; font-size:12px; font-weight:800; color:#fff; background:#2563eb; box-shadow:0 6px 16px rgba(37,99,235,.35); }
+  .btn:hover { background:#3b82f6; }
+  .btn-ghost { background:#1e293b; color:#cbd5e1; box-shadow:none; border:1px solid rgba(255,255,255,.08); }
+  .btn-ghost:hover { background:#334155; }
+  .btn-danger { background:#e11d48; box-shadow:none; }
+  .btn-danger:hover { background:#f43f5e; }
+  .btn-amber { background:#f59e0b; color:#020617; box-shadow:none; }
+  .btn-amber:hover { background:#fbbf24; }
+  .main-card { padding:24px; text-align:center; }
+  .badge { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; font-size:12px; font-weight:600; background:#1e293b; color:#94a3b8; margin-bottom:12px; }
+  .badge.working { background:#022c22; color:#6ee7b7; border:1px solid rgba(6,95,70,.6); }
+  .badge.lunch { background:#451a03; color:#fcd34d; border:1px solid rgba(146,64,14,.6); }
+  .dot { width:8px; height:8px; border-radius:50%; background:#64748b; }
+  .dot.on { background:#34d399; animation:pulse 1.6s infinite; }
+  .dot.lunch { background:#fbbf24; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+  #timer { font-size:48px; font-weight:900; letter-spacing:-.02em; margin:8px 0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .muted { font-size:12px; color:#94a3b8; margin:4px 0; }
+  .expected { font-size:13px; color:#93c5fd; font-weight:700; margin:6px 0 0; }
+  .link-btn { background:none; border:0; color:#fbbf24; font-size:12px; font-weight:600; text-decoration:underline; padding:4px; }
+  #clockBtn { width:100%; margin-top:20px; padding:16px; border:0; border-radius:16px; color:#fff; font-weight:800; font-size:16px; background:#2563eb; box-shadow:0 10px 24px rgba(37,99,235,.35); display:flex; align-items:center; justify-content:center; gap:8px; }
+  #clockBtn.out { background:#e11d48; box-shadow:0 10px 24px rgba(225,29,72,.3); }
+  .stats { padding:16px; display:flex; justify-content:space-between; align-items:flex-start; gap:12px; border-radius:16px; }
+  .stats .label { font-size:12px; color:#94a3b8; display:block; margin-bottom:4px; }
+  .big-hours { font-size:24px; font-weight:800; color:#34d399; }
+  .big-hours small { font-size:12px; color:#cbd5e1; font-weight:600; }
+  .salary { font-size:20px; font-weight:800; color:#fbbf24; text-align:right; }
+  .eye { background:none; border:0; color:#94a3b8; padding:2px; vertical-align:middle; }
+  .copy-row { margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; }
+  .calendar { padding:20px; }
+  .cal-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .cal-head strong { font-size:16px; color:#e2e8f0; }
+  .nav-btn { background:none; border:0; color:#cbd5e1; padding:8px; border-radius:12px; font-size:20px; line-height:1; }
+  .nav-btn:hover { background:#1e293b; }
+  .weekdays, .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; }
+  .weekdays { font-size:12px; font-weight:700; color:#64748b; margin-bottom:8px; }
+  .calendar-day { aspect-ratio:1; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:12px; font-size:12px; color:#cbd5e1; border:1px solid transparent; background:transparent; padding:2px 0; }
+  .calendar-day:hover { background:#1e293b; }
+  .calendar-day.selected { background:#2563eb; color:#fff; font-weight:800; box-shadow:0 0 0 2px #60a5fa; }
+  .calendar-day.today { background:#1e293b; color:#60a5fa; font-weight:800; border-color:rgba(59,130,246,.35); }
+  .hours-tag { margin-top:3px; font-size:11px; line-height:1.25; padding:0 4px; background:rgba(16,185,129,.18); color:#6ee7b7; border-radius:4px; font-weight:700; white-space:nowrap; }
+  .selected .hours-tag { background:rgba(255,255,255,.22); color:#fff; }
+  .hours-spacer { height:17px; }
+  .panel { padding:16px; border-radius:16px; }
+  .panel h3 { margin:0 0 12px; font-size:12px; font-weight:800; color:#94a3b8; }
+  .log-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; background:rgba(30,41,59,.6); border:1px solid rgba(51,65,85,.6); border-radius:12px; font-size:12px; margin-bottom:8px; }
+  .log-time { font-weight:700; color:#e2e8f0; }
+  .log-hours { font-weight:800; color:#34d399; white-space:nowrap; }
+  .icon-btn { background:none; border:0; color:#64748b; padding:4px; font-size:14px; }
+  .icon-btn:hover { color:#fda4af; }
+  .icon-btn.edit:hover { color:#93c5fd; }
+  .empty { color:#64748b; text-align:center; padding:12px 0; font-size:12px; }
+  details.panel summary { cursor:pointer; font-size:13px; font-weight:800; color:#cbd5e1; }
+  .settings-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+  label.field { display:block; font-size:12px; color:#94a3b8; }
+  label.field span { display:block; margin-bottom:4px; }
+  input[type="date"], input[type="time"], input[type="number"], input[type="datetime-local"] { width:100%; background:#1e293b; border:1px solid #334155; border-radius:12px; padding:9px 12px; color:#e2e8f0; font:inherit; font-size:14px; color-scheme:dark; }
+  .btn-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .btn-row .btn { flex:1 1 auto; padding:10px 8px; }
+  .danger-zone { margin-top:18px; padding-top:14px; border-top:1px solid rgba(51,65,85,.7); }
+  .danger-zone p { font-size:11px; color:#94a3b8; margin:0 0 8px; line-height:1.6; }
+  #toast { position:fixed; top:16px; left:50%; transform:translateX(-50%); background:#10b981; color:#fff; font-size:12px; font-weight:800; padding:8px 16px; border-radius:999px; box-shadow:0 10px 24px rgba(0,0,0,.35); opacity:0; pointer-events:none; transition:opacity .25s; z-index:60; max-width:92vw; text-align:center; }
+  #toast.show { opacity:1; }
+  #confirmBanner { display:none; padding:20px; text-align:center; border-radius:24px; border:2px solid #10b981; background:rgba(6,40,30,.92); }
+  #confirmBanner.warn { border-color:#f59e0b; background:rgba(50,32,4,.94); }
+  #confirmBanner.show { display:block; }
+  #confirmTitle { font-size:24px; font-weight:900; margin:0 0 6px; }
+  #confirmDetail { font-size:15px; color:#d1fae5; margin:0 0 14px; line-height:1.6; }
+  #confirmBanner.warn #confirmDetail { color:#fde68a; }
+  .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.72); display:none; align-items:center; justify-content:center; padding:16px; z-index:50; }
+  .modal-backdrop.show { display:flex; }
+  .modal { width:100%; max-width:384px; border-radius:24px; padding:24px; background:rgba(30,41,59,.96); border:1px solid rgba(255,255,255,.1); box-shadow:0 24px 60px rgba(0,0,0,.5); max-height:92vh; overflow:auto; }
+  .modal-head { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(51,65,85,.6); padding-bottom:12px; margin-bottom:16px; }
+  .modal-head h3 { margin:0; font-size:15px; color:#e2e8f0; }
+  .modal-head h3.amber { color:#fbbf24; }
+  .close-btn { background:none; border:0; color:#94a3b8; font-size:18px; padding:4px; }
+  .form-stack { display:flex; flex-direction:column; gap:12px; }
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .hint { font-size:11px; color:#94a3b8; line-height:1.6; margin:0; }
+  .quick-row { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .quick-btn { border:1px solid #334155; background:#0f172a; color:#93c5fd; border-radius:999px; padding:4px 10px; font-size:11px; font-weight:700; }
+  .modal-actions { display:flex; gap:8px; margin-top:18px; }
+  .modal-actions .btn { flex:1; padding:11px 8px; }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+</style>
 </head>
-<body class="min-h-screen pb-10 flex flex-col items-center p-4">
-
-  <!-- Toast 提示視窗 -->
-  <div id="toast" class="fixed top-4 bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg transition-opacity opacity-0 pointer-events-none z-50">
-    已自動完成打卡！
+<body>
+<div id="toast" role="status"></div>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h1><svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 6 12 12 16 14"/></svg>工時日誌</h1>
+      <p class="sub" id="lunchSubtitle">午休 12:00~13:30 自動扣除</p>
+    </div>
+    <button type="button" class="btn" id="openManualBtn">＋ 補打卡</button>
   </div>
 
-  <div class="w-full max-w-md space-y-4">
-    <!-- Header -->
-    <div class="flex justify-between items-center py-2 px-1">
-      <div>
-        <h1 class="text-xl font-black text-blue-400 tracking-wide flex items-center gap-2">
-          <svg class="w-6 h-6 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-            <circle cx="12" cy="12" r="9"/>
-            <polyline points="12 6 12 12 16 14"/>
-          </svg>
-          工時日誌
-        </h1>
-        <p class="text-xs text-slate-400">午休 12:00~13:30 自動扣除</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button onclick="openModal()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg flex items-center gap-1 font-bold shadow-md active:scale-95 transition-transform">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          補打卡
-        </button>
-        <button onclick="clearHistory()" class="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors" title="清空紀錄">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-        </button>
+  <section id="confirmBanner" aria-live="assertive">
+    <p id="confirmTitle"></p>
+    <p id="confirmDetail"></p>
+    <button type="button" class="btn btn-ghost" id="dismissConfirmBtn">知道了</button>
+  </section>
+
+  <section class="glass main-card">
+    <div id="statusBadge" class="badge"><span class="dot"></span>尚未上班</div>
+    <div id="timer">00:00:00</div>
+    <p class="muted" id="todayTotalText">今日累積淨工時：0 小時</p>
+    <p class="expected" id="expectedText"></p>
+    <div id="editCurrentStartTimeBox" style="display:none;margin-top:8px">
+      <button type="button" class="link-btn" id="openEditCurrentBtn">✏️ 修正今日上班時間（補簽到）</button>
+    </div>
+    <button type="button" id="clockBtn"><span id="clockBtnIcon">▶</span><span id="clockBtnText">上班打卡</span></button>
+  </section>
+
+  <section class="glass stats">
+    <div>
+      <span class="label" id="currentMonthTitle">本月累積淨工時</span>
+      <div class="big-hours" id="monthTotalHours">0.00 <small>小時</small></div>
+      <p class="muted" id="monthDaysText">出勤 0 天</p>
+      <div class="copy-row">
+        <button type="button" class="btn btn-ghost" id="copyMonthBtn">複製本月對帳</button>
       </div>
     </div>
-
-    <!-- 即時計時主卡片 -->
-    <div class="glass-card rounded-3xl p-6 text-center shadow-2xl relative overflow-hidden">
-      <div id="statusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 mb-3">
-        <span class="w-2 h-2 rounded-full bg-slate-500"></span> 尚未上班
-      </div>
-      
-      <div id="timer" class="text-5xl font-black tracking-tight text-white my-2 font-mono">00:00:00</div>
-      <p id="todayTotalText" class="text-xs text-slate-400 mt-1">今日累積淨工時：0 小時</p>
-
-      <!-- 修正當前上班時間按鈕 (上班中才會出現) -->
-      <div id="editCurrentStartTimeBox" class="hidden mt-2">
-        <button onclick="openEditCurrentModal()" class="text-xs text-amber-400 hover:text-amber-300 underline font-medium inline-flex items-center gap-1 cursor-pointer">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          ✏️ 修正今日上班時間 (補簽到)
-        </button>
-      </div>
-
-      <button id="clockBtn" onclick="toggleClock()" 
-              class="w-full mt-5 py-4 rounded-2xl text-white font-bold text-base shadow-lg transition-all active:scale-95 bg-blue-600 hover:bg-blue-500 flex items-center justify-center gap-2">
-        <svg id="clockBtnIcon" class="w-5 h-5 fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        <span id="clockBtnText">上班打卡</span>
-      </button>
+    <div>
+      <span class="label"><span id="salaryTitle">當月預估薪資</span>
+        <button type="button" class="eye" id="toggleSalaryBtn" title="顯示／隱藏薪資" aria-label="顯示／隱藏薪資">👁</button>
+      </span>
+      <div class="salary" id="monthTotalSalary">$0</div>
     </div>
+  </section>
 
-    <!-- 當月統計卡片 -->
-    <div class="glass-card rounded-2xl p-4 flex justify-between items-center">
-      <div>
-        <span class="text-xs text-slate-400 block mb-1" id="currentMonthTitle">本月累積淨工時</span>
-        <div class="text-2xl font-bold text-emerald-400" id="monthTotalHours">0.0 <span class="text-xs text-slate-300">小時</span></div>
-      </div>
-      <div class="text-right">
-        <div class="flex items-center justify-end gap-1.5 mb-1">
-          <span class="text-xs text-slate-400" id="salaryTitle">當月預估薪資</span>
-          <button onclick="toggleSalaryVisibility()" class="p-1 hover:bg-slate-800 rounded transition-colors text-slate-400 hover:text-slate-200" title="顯示/隱藏資訊">
-            <svg id="salaryEyeIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-              <circle cx="12" cy="12" r="3"/>
-            </svg>
-          </button>
-        </div>
-        <div class="text-xl font-bold text-amber-400" id="monthTotalSalary">$0</div>
-      </div>
+  <section class="glass calendar">
+    <div class="cal-head">
+      <button type="button" class="nav-btn" id="prevMonthBtn" aria-label="上個月">‹</button>
+      <strong id="calendarMonthLabel"></strong>
+      <button type="button" class="nav-btn" id="nextMonthBtn" aria-label="下個月">›</button>
     </div>
+    <div class="weekdays"><div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div></div>
+    <div id="calendarGrid" class="grid"></div>
+  </section>
 
-    <!-- 月曆 -->
-    <div class="glass-card rounded-3xl p-5 shadow-xl">
-      <div class="flex justify-between items-center mb-4">
-        <button onclick="changeMonth(-1)" class="p-2 hover:bg-slate-800 rounded-xl text-slate-300 transition-colors">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <span id="calendarMonthLabel" class="font-bold text-base text-slate-200">2026 年 10 月</span>
-        <button onclick="changeMonth(1)" class="p-2 hover:bg-slate-800 rounded-xl text-slate-300 transition-colors">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-        </button>
-      </div>
+  <section class="glass panel">
+    <h3 id="selectedDateTitle">打卡紀錄</h3>
+    <div id="dayLogList"></div>
+  </section>
 
-      <div class="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-500 mb-2">
-        <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
-      </div>
-
-      <div id="calendarGrid" class="grid grid-cols-7 gap-1"></div>
+  <details class="glass panel" id="settingsPanel">
+    <summary>設定與備份</summary>
+    <div class="settings-grid">
+      <label class="field"><span>日薪（元）</span><input type="number" id="settingDailyRate" min="1" step="1" inputmode="numeric"></label>
+      <label class="field"><span>目標工時（小時）</span><input type="number" id="settingTargetHours" min="0.5" max="24" step="0.5" inputmode="decimal"></label>
+      <label class="field"><span>午休開始</span><input type="time" id="settingLunchStart"></label>
+      <label class="field"><span>午休結束</span><input type="time" id="settingLunchEnd"></label>
     </div>
-
-    <!-- 打卡明細 -->
-    <div class="glass-card rounded-2xl p-4">
-      <h3 id="selectedDateTitle" class="text-xs font-bold text-slate-400 mb-3">打卡紀錄</h3>
-      <div id="dayLogList" class="space-y-2 text-xs"></div>
+    <p class="hint" style="margin-top:10px">時薪＝日薪÷目標工時（預設 2000÷8＝250 元）。改午休只影響之後的計算，已存紀錄的淨工時不會被改寫。</p>
+    <div class="btn-row">
+      <button type="button" class="btn" id="saveSettingsBtn">儲存設定</button>
+      <button type="button" class="btn btn-ghost" id="resetSettingsBtn">回復預設</button>
     </div>
-  </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-ghost" id="exportJsonBtn">匯出 JSON 備份</button>
+      <button type="button" class="btn btn-ghost" id="exportCsvBtn">匯出 CSV（全部）</button>
+      <button type="button" class="btn btn-ghost" id="importJsonBtn">匯入 JSON 還原</button>
+      <input type="file" id="importFileInput" class="sr-only" accept=".json,application/json">
+    </div>
+    <div class="danger-zone">
+      <p>清空會刪掉全部打卡紀錄（目前上班中的班次不會被清掉）。建議先匯出 JSON 備份。</p>
+      <button type="button" class="btn btn-danger" id="clearHistoryBtn">清空全部紀錄</button>
+    </div>
+  </details>
+</div>
 
-  <!-- 手動補打卡 Modal 彈窗 -->
-  <div id="manualModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="glass-card w-full max-w-sm rounded-3xl p-6 space-y-4">
-      <div class="flex justify-between items-center border-b border-slate-700/50 pb-3">
-        <h3 class="font-bold text-slate-200">手動補過往打卡</h3>
-        <button onclick="closeModal()" class="text-slate-400 hover:text-white font-bold p-1">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
+<!-- 補打卡／編輯紀錄 -->
+<div id="manualModal" class="modal-backdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="manualModalTitle">
+    <div class="modal-head">
+      <h3 id="manualModalTitle">手動補打卡</h3>
+      <button type="button" class="close-btn" id="closeManualBtn" aria-label="關閉">✕</button>
+    </div>
+    <div class="form-stack">
+      <label class="field"><span>日期</span><input type="date" id="manualDate"></label>
+      <div class="two-col">
+        <label class="field"><span>上班時間</span><input type="time" id="manualStartTime" value="09:00">
+          <span class="quick-row">
+            <button type="button" class="quick-btn" data-quick-target="manualStartTime" data-quick-value="09:00">09:00</button>
+            <button type="button" class="quick-btn" data-quick-target="manualStartTime" data-quick-value="09:30">09:30</button>
+            <button type="button" class="quick-btn" data-quick-target="manualStartTime" data-quick-value="10:00">10:00</button>
+          </span>
+        </label>
+        <label class="field"><span>下班時間</span><input type="time" id="manualEndTime" value="18:00">
+          <span class="quick-row">
+            <button type="button" class="quick-btn" data-quick-target="manualEndTime" data-quick-value="18:00">18:00</button>
+            <button type="button" class="quick-btn" data-quick-target="manualEndTime" data-quick-value="18:30">18:30</button>
+            <button type="button" class="quick-btn" data-quick-target="manualEndTime" data-quick-value="19:00">19:00</button>
+          </span>
+        </label>
       </div>
-
-      <div class="space-y-3 text-xs">
-        <div>
-          <label class="block text-slate-400 mb-1">日期</label>
-          <input type="date" id="manualDate" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-200">
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-slate-400 mb-1">上班時間</label>
-            <input type="time" id="manualStartTime" value="09:00" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-200">
-          </div>
-          <div>
-            <label class="block text-slate-400 mb-1">下班時間</label>
-            <input type="time" id="manualEndTime" value="18:00" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-200">
-          </div>
-        </div>
-        <p class="text-[10px] text-slate-400">系統將自動扣除跨越 12:00~13:30 之午休時數</p>
-      </div>
-
-      <div class="flex gap-2 pt-2">
-        <button onclick="closeModal()" class="w-1/2 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">取消</button>
-        <button onclick="saveManualLog()" class="w-1/2 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs">儲存紀錄</button>
-      </div>
+      <p class="hint" id="manualLunchHint">系統將自動扣除午休時數。</p>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="cancelManualBtn">取消</button>
+      <button type="button" class="btn" id="saveManualBtn">儲存紀錄</button>
     </div>
   </div>
+</div>
 
-  <!-- 修正今日上班時間 Modal 彈窗 -->
-  <div id="editCurrentModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="glass-card w-full max-w-sm rounded-3xl p-6 space-y-4">
-      <div class="flex justify-between items-center border-b border-slate-700/50 pb-3">
-        <h3 class="font-bold text-amber-400 flex items-center gap-1.5 text-sm">
-          ✏️ 修正今日上班時間
-        </h3>
-        <button onclick="closeEditCurrentModal()" class="text-slate-400 hover:text-white font-bold p-1">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-
-      <div class="space-y-3 text-xs">
-        <div>
-          <label class="block text-slate-400 mb-1">請選擇實際抵達上班的時間：</label>
-          <input type="time" id="newCurrentStartTimeInput" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-200 text-base font-mono">
-        </div>
-        <p class="text-[10px] text-slate-400">校正後計時器與今日累積淨工時將即時更新。</p>
-      </div>
-
-      <div class="flex gap-2 pt-2">
-        <button onclick="closeEditCurrentModal()" class="w-1/2 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">取消</button>
-        <button onclick="confirmEditCurrentStartTime()" class="w-1/2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">確認修正</button>
-      </div>
+<!-- 修正今日上班時間 -->
+<div id="editCurrentModal" class="modal-backdrop">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3 class="amber">✏️ 修正今日上班時間</h3>
+      <button type="button" class="close-btn" id="closeEditCurrentBtn" aria-label="關閉">✕</button>
+    </div>
+    <div class="form-stack">
+      <label class="field"><span>實際抵達上班的時間</span><input type="time" id="newCurrentStartTimeInput"></label>
+      <p class="hint">校正後計時器與今日累積淨工時將即時更新。</p>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="cancelEditCurrentBtn">取消</button>
+      <button type="button" class="btn btn-amber" id="confirmEditCurrentBtn">確認修正</button>
     </div>
   </div>
+</div>
 
-  <script>
-    const DAILY_RATE = 2000;
-    const HOURLY_RATE = DAILY_RATE / 8; // 250 元/hr
+<!-- 忘打下班卡 -->
+<div id="forgotModal" class="modal-backdrop">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3 class="amber">⚠️ 這一班還沒打下班卡</h3>
+    </div>
+    <div class="form-stack">
+      <p class="hint" id="forgotDetail" style="font-size:13px;color:#e2e8f0"></p>
+      <label class="field"><span>補下班時間</span><input type="datetime-local" id="forgotEndInput"></label>
+      <p class="hint">系統不會自動結算。補上實際下班時間，或取消這一班（不留紀錄）。</p>
+    </div>
+    <div class="modal-actions" style="flex-direction:column">
+      <button type="button" class="btn" id="confirmForgotBtn">用這個時間打下班卡</button>
+      <button type="button" class="btn btn-danger" id="cancelShiftBtn">取消這一班（不留紀錄）</button>
+      <button type="button" class="btn btn-ghost" id="laterForgotBtn">稍後處理</button>
+    </div>
+  </div>
+</div>
 
-    let startTime = localStorage.getItem('pt_startTime') ? new Date(localStorage.getItem('pt_startTime')) : null;
-    let timerInterval = null;
-    let currentViewDate = new Date();
-    let selectedDateStr = formatDate(new Date());
+<script>
+'use strict';
+/* ===== 純邏輯（可獨立驗算） ===== */
+var DEFAULT_SETTINGS = { dailyRate: 2000, lunchStart: '12:00', lunchEnd: '13:30', targetHours: 8 };
 
-    let isSalaryVisible = localStorage.getItem('pt_salary_visible') !== 'false';
-    let currentCalculatedSalary = 0;
+function pad2(n) { return String(n).padStart(2, '0'); }
+function formatDate(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function formatTime(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function timeToMinutes(t) {
+  var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim());
+  if (!m) return null;
+  var h = Number(m[1]), min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return h * 60 + min;
+}
+function normalizeSettings(raw) {
+  var s = Object.assign({}, DEFAULT_SETTINGS, (raw && typeof raw === 'object') ? raw : {});
+  s.dailyRate = Number(s.dailyRate);
+  s.targetHours = Number(s.targetHours);
+  if (!(s.dailyRate > 0)) s.dailyRate = DEFAULT_SETTINGS.dailyRate;
+  if (!(s.targetHours > 0 && s.targetHours <= 24)) s.targetHours = DEFAULT_SETTINGS.targetHours;
+  if (timeToMinutes(s.lunchStart) === null) s.lunchStart = DEFAULT_SETTINGS.lunchStart;
+  if (timeToMinutes(s.lunchEnd) === null) s.lunchEnd = DEFAULT_SETTINGS.lunchEnd;
+  if (timeToMinutes(s.lunchEnd) <= timeToMinutes(s.lunchStart)) {
+    s.lunchStart = DEFAULT_SETTINGS.lunchStart;
+    s.lunchEnd = DEFAULT_SETTINGS.lunchEnd;
+  }
+  return s;
+}
+function hourlyRate(settings) { return settings.dailyRate / settings.targetHours; }
 
-    function formatDate(d) {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
+function lunchWindowOn(dayDate, settings) {
+  var ls = timeToMinutes(settings.lunchStart), le = timeToMinutes(settings.lunchEnd);
+  var start = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), Math.floor(ls / 60), ls % 60, 0, 0);
+  var end = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), Math.floor(le / 60), le % 60, 0, 0);
+  return { start: start, end: end };
+}
+/* 淨工時毫秒：總時長扣掉與每一天午休的重疊（同日班次與舊版算法一致） */
+function calculateNetMs(startDt, endDt, settings) {
+  if (!startDt || !endDt || endDt <= startDt) return 0;
+  var deduction = 0;
+  var day = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate());
+  var lastDay = new Date(endDt.getFullYear(), endDt.getMonth(), endDt.getDate());
+  while (day <= lastDay) {
+    var w = lunchWindowOn(day, settings);
+    var overlapStart = Math.max(startDt.getTime(), w.start.getTime());
+    var overlapEnd = Math.min(endDt.getTime(), w.end.getTime());
+    if (overlapEnd > overlapStart) deduction += overlapEnd - overlapStart;
+    day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
+  }
+  return Math.max(0, (endDt - startDt) - deduction);
+}
+function calculateNetHours(startDt, endDt, settings) {
+  return calculateNetMs(startDt, endDt, settings) / 3600000;
+}
+function isLunchTime(now, settings) {
+  var w = lunchWindowOn(now, settings);
+  return now >= w.start && now < w.end;
+}
+/* 從 start 起算，累積 neededHours 淨工時（跳過午休）會在何時達成 */
+function projectedEndTime(startDt, neededHours, settings) {
+  if (!(neededHours > 0)) return new Date(startDt.getTime());
+  var remainingMs = neededHours * 3600000;
+  var cursor = new Date(startDt.getTime());
+  for (var guard = 0; guard < 40; guard++) {
+    var w = lunchWindowOn(cursor, settings);
+    if (cursor >= w.start && cursor < w.end) { cursor = new Date(w.end.getTime()); continue; }
+    if (cursor < w.start) {
+      var untilLunch = w.start - cursor;
+      if (remainingMs <= untilLunch) return new Date(cursor.getTime() + remainingMs);
+      remainingMs -= untilLunch;
+      cursor = new Date(w.end.getTime());
+      continue;
     }
+    /* 已過今天午休：先看今晚午夜前夠不夠，不夠就跳到明天再扣午休 */
+    var midnight = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+    var untilMidnight = midnight - cursor;
+    if (remainingMs <= untilMidnight) return new Date(cursor.getTime() + remainingMs);
+    remainingMs -= untilMidnight;
+    cursor = midnight;
+  }
+  return new Date(cursor.getTime() + remainingMs);
+}
+/* 解析舊紀錄的時間字串，容忍 "09:00 ~ 18:30" 與 "上午09:00 ~ 下午06:30" */
+function parseClockText(text) {
+  var s = String(text || '');
+  var m = /(\d{1,2}):(\d{2})/.exec(s);
+  if (!m) return null;
+  var h = Number(m[1]), min = Number(m[2]);
+  if (/下午|PM/i.test(s) && h < 12) h += 12;
+  if (/上午|AM/i.test(s) && h === 12) h = 0;
+  if (h > 23 || min > 59) return null;
+  return pad2(h) + ':' + pad2(min);
+}
+function parseLogRange(log) {
+  var parts = String((log && log.time) || '').split('~');
+  if (parts.length !== 2) return null;
+  var start = parseClockText(parts[0]), end = parseClockText(parts[1]);
+  if (!start || !end) return null;
+  return { start: start, end: end };
+}
+function rangesOverlap(aStart, aEnd, bStart, bEnd) {
+  return aStart < bEnd && bStart < aEnd; /* 分鐘數比較；相接（下班=下一班上班）不算重疊 */
+}
+function findOverlap(logs, dateStr, startMin, endMin, excludeId) {
+  for (var i = 0; i < logs.length; i++) {
+    var log = logs[i];
+    if (log.date !== dateStr) continue;
+    if (excludeId !== null && excludeId !== undefined && String(log.id) === String(excludeId)) continue;
+    var r = parseLogRange(log);
+    if (!r) continue;
+    if (rangesOverlap(startMin, endMin, timeToMinutes(r.start), timeToMinutes(r.end))) return log;
+  }
+  return null;
+}
+function isStaleShift(startDt, now) {
+  if (!startDt) return false;
+  return formatDate(startDt) !== formatDate(now) || (now - startDt) > 14 * 3600000;
+}
+function validateImportedData(data) {
+  var logs = null, settings = null, startTime = null, salaryVisible = null;
+  if (Array.isArray(data)) {
+    logs = data;
+  } else if (data && typeof data === 'object' && Array.isArray(data.logs)) {
+    logs = data.logs;
+    if (data.settings !== undefined) settings = data.settings;
+    if (data.startTime !== undefined) startTime = data.startTime;
+    if (data.salaryVisible !== undefined) salaryVisible = data.salaryVisible;
+  } else {
+    return { ok: false, error: '格式不對：找不到 logs 陣列，這不像是本工具匯出的備份。' };
+  }
+  for (var i = 0; i < logs.length; i++) {
+    var l = logs[i];
+    if (!l || typeof l !== 'object') return { ok: false, error: '第 ' + (i + 1) + ' 筆紀錄不是物件。' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(l.date || ''))) return { ok: false, error: '第 ' + (i + 1) + ' 筆紀錄日期格式錯誤。' };
+    if (!parseLogRange(l)) return { ok: false, error: '第 ' + (i + 1) + ' 筆紀錄上下班時間格式錯誤。' };
+    var h = Number(l.hours);
+    if (!isFinite(h) || h < 0 || h > 24) return { ok: false, error: '第 ' + (i + 1) + ' 筆紀錄淨工時不合理。' };
+  }
+  if (startTime !== null && startTime !== undefined && isNaN(new Date(startTime).getTime())) {
+    return { ok: false, error: '備份裡的上班中時間無法解析。' };
+  }
+  return {
+    ok: true,
+    logs: logs.map(function (l) {
+      return { id: String(l.id !== undefined ? l.id : Date.now() + '-' + Math.random()), date: String(l.date), time: String(l.time), hours: Number(l.hours).toFixed(2) };
+    }),
+    settings: settings ? normalizeSettings(settings) : null,
+    startTime: startTime || null,
+    salaryVisible: (salaryVisible === null || salaryVisible === undefined) ? null : !!salaryVisible
+  };
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function csvCell(v) {
+  var s = String(v === null || v === undefined ? '' : v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
 
-    function calculateNetHours(startDt, endDt) {
-      if (!startDt || !endDt || endDt <= startDt) return 0;
-      let totalMs = endDt - startDt;
+/* ===== 狀態 ===== */
+var storage = (typeof localStorage !== 'undefined') ? localStorage : {
+  _m: {}, getItem: function (k) { return k in this._m ? this._m[k] : null; },
+  setItem: function (k, v) { this._m[k] = String(v); }, removeItem: function (k) { delete this._m[k]; }
+};
+function loadSettings() {
+  try { return normalizeSettings(JSON.parse(storage.getItem('pt_settings') || 'null')); }
+  catch (e) { return normalizeSettings(null); }
+}
+function loadLogs() {
+  try {
+    var logs = JSON.parse(storage.getItem('pt_logs') || '[]');
+    return Array.isArray(logs) ? logs : [];
+  } catch (e) { return []; }
+}
+function saveLogs(logs) { storage.setItem('pt_logs', JSON.stringify(logs)); }
 
-      let lunchStart = new Date(startDt);
-      lunchStart.setHours(12, 0, 0, 0);
-      let lunchEnd = new Date(startDt);
-      lunchEnd.setHours(13, 30, 0, 0);
+var settings = loadSettings();
+var startTime = storage.getItem('pt_startTime') ? new Date(storage.getItem('pt_startTime')) : null;
+if (startTime && isNaN(startTime.getTime())) { startTime = null; storage.removeItem('pt_startTime'); }
+var isSalaryVisible = storage.getItem('pt_salary_visible') !== 'false';
+var currentViewDate = new Date();
+var selectedDateStr = formatDate(new Date());
+var currentCalculatedSalary = 0;
+var currentMonthStats = { year: 0, month: 0, days: 0, hours: 0, salary: 0, perDay: [] };
+var editingLogId = null;
+var timerInterval = null;
+var toastTimer = null;
 
-      let overlapStart = new Date(Math.max(startDt.getTime(), lunchStart.getTime()));
-      let overlapEnd = new Date(Math.min(endDt.getTime(), lunchEnd.getTime()));
+function $(id) { return document.getElementById(id); }
+function showToast(msg) {
+  var toast = $('toast');
+  if (!toast) return;
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 3000);
+}
+function showConfirmBanner(title, detail, isWarn) {
+  var banner = $('confirmBanner');
+  $('confirmTitle').textContent = title;
+  $('confirmDetail').textContent = detail;
+  banner.classList.toggle('warn', !!isWarn);
+  banner.classList.add('show');
+  banner.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function hideConfirmBanner() { $('confirmBanner').classList.remove('show'); }
 
-      let deductionMs = 0;
-      if (overlapEnd > overlapStart) {
-        deductionMs = overlapEnd - overlapStart;
+/* ===== 顯示 ===== */
+function updateSalaryDisplay() {
+  var salaryEl = $('monthTotalSalary'), titleEl = $('salaryTitle');
+  if (!salaryEl) return;
+  if (isSalaryVisible) {
+    if (titleEl) titleEl.textContent = '當月預估薪資';
+    salaryEl.textContent = '$' + currentCalculatedSalary.toLocaleString();
+  } else {
+    if (titleEl) titleEl.textContent = '••••••';
+    salaryEl.textContent = '••••••';
+  }
+}
+function updateDisplay() {
+  var now = new Date();
+  var todayStr = formatDate(now);
+  var logs = loadLogs();
+  var todayFinished = logs.filter(function (l) { return l.date === todayStr; })
+    .reduce(function (sum, l) { return sum + Number(l.hours || 0); }, 0);
+  var badge = $('statusBadge'), timer = $('timer'), totalText = $('todayTotalText');
+  var expectedText = $('expectedText'), clockBtn = $('clockBtn');
+  var clockBtnText = $('clockBtnText'), clockBtnIcon = $('clockBtnIcon');
+  var editBox = $('editCurrentStartTimeBox');
+  $('lunchSubtitle').textContent = '午休 ' + settings.lunchStart + '~' + settings.lunchEnd + ' 自動扣除';
+
+  if (!startTime) {
+    badge.innerHTML = '<span class="dot"></span>尚未上班';
+    badge.className = 'badge';
+    timer.textContent = '00:00:00';
+    totalText.textContent = '今日累積淨工時：' + todayFinished.toFixed(2) + ' 小時';
+    expectedText.textContent = '';
+    editBox.style.display = 'none';
+    clockBtnText.textContent = '上班打卡';
+    clockBtnIcon.textContent = '▶';
+    clockBtn.classList.remove('out');
+    return;
+  }
+  var netMs = calculateNetMs(startTime, now, settings);
+  var netSec = Math.floor(netMs / 1000);
+  timer.textContent = pad2(Math.floor(netSec / 3600)) + ':' + pad2(Math.floor((netSec % 3600) / 60)) + ':' + pad2(netSec % 60);
+  var currentNetHours = netMs / 3600000;
+  var totalToday = todayFinished + currentNetHours;
+  var lunching = isLunchTime(now, settings) && now > startTime;
+  if (lunching) {
+    badge.innerHTML = '<span class="dot lunch"></span>午休中（' + formatTime(startTime) + ' 上班，計時暫停扣除）';
+    badge.className = 'badge lunch';
+  } else {
+    badge.innerHTML = '<span class="dot on"></span>上班中（' + formatTime(startTime) + ' 上班）';
+    badge.className = 'badge working';
+  }
+  totalText.textContent = '今日累積淨工時：' + totalToday.toFixed(2) + ' 小時（已扣午休，計時器為淨工時）';
+  var remaining = settings.targetHours - totalToday;
+  if (remaining <= 0) {
+    expectedText.textContent = '已達今日目標 ' + settings.targetHours + ' 小時 🎉';
+  } else {
+    var neededFromShiftStart = settings.targetHours - todayFinished;
+    var endAt = projectedEndTime(startTime, neededFromShiftStart, settings);
+    var endLabel = (formatDate(endAt) === todayStr) ? formatTime(endAt) : (formatDate(endAt) + ' ' + formatTime(endAt));
+    expectedText.textContent = '預計 ' + endLabel + ' 滿 ' + settings.targetHours + ' 小時（還差 ' + remaining.toFixed(2) + ' 小時）';
+  }
+  editBox.style.display = 'block';
+  clockBtnText.textContent = '下班打卡';
+  clockBtnIcon.textContent = '■';
+  clockBtn.classList.add('out');
+}
+function refreshAll() { updateDisplay(); renderCalendar(); renderDayLogs(selectedDateStr); }
+function startTimer() {
+  clearInterval(timerInterval);
+  if (startTime) timerInterval = setInterval(updateDisplay, 1000);
+}
+
+/* ===== 打卡 ===== */
+function doClockIn(at) {
+  startTime = at || new Date();
+  storage.setItem('pt_startTime', startTime.toISOString());
+  startTimer();
+  refreshAll();
+  return startTime;
+}
+function doClockOut(at) {
+  var endTime = at || new Date();
+  var netHours = calculateNetHours(startTime, endTime, settings);
+  var record = {
+    id: String(Date.now()),
+    date: formatDate(startTime),
+    time: formatTime(startTime) + ' ~ ' + formatTime(endTime),
+    hours: netHours.toFixed(2)
+  };
+  var logs = loadLogs();
+  logs.unshift(record);
+  saveLogs(logs);
+  storage.removeItem('pt_startTime');
+  var wasStart = startTime;
+  startTime = null;
+  startTimer();
+  selectedDateStr = record.date;
+  refreshAll();
+  return { record: record, start: wasStart, end: endTime, netHours: netHours };
+}
+function toggleClock() {
+  hideConfirmBanner();
+  if (startTime && isStaleShift(startTime, new Date())) { openForgotModal(); return; }
+  if (!startTime) {
+    var t = doClockIn();
+    showToast('🟢 上班打卡成功 ' + formatTime(t));
+  } else {
+    var r = doClockOut();
+    showToast('🔴 下班打卡成功，淨工時 ' + r.netHours.toFixed(2) + ' 小時');
+  }
+}
+/* 網址自動打卡：clockin / clockout 明確動作，toggle 相容舊捷徑；60 秒內相同自動動作忽略 */
+function handleAutoAction(action) {
+  var now = new Date();
+  var last = null;
+  try { last = JSON.parse(storage.getItem('pt_last_auto') || 'null'); } catch (e) { last = null; }
+  if (last && last.action === action && (now - new Date(last.at)) < 60000) {
+    showConfirmBanner('已忽略重複觸發', '60 秒內已執行過相同自動打卡（' + action + '），這次沒有再打。', true);
+    return;
+  }
+  storage.setItem('pt_last_auto', JSON.stringify({ action: action, at: now.toISOString() }));
+
+  if (startTime && isStaleShift(startTime, now)) {
+    showConfirmBanner('⚠️ 先處理上一班', '有一班從 ' + formatDate(startTime) + ' ' + formatTime(startTime) + ' 開始還沒打下班卡，自動打卡已暫停，請先補下班時間或取消該班。', true);
+    openForgotModal();
+    return;
+  }
+  if (action === 'clockin') {
+    if (startTime) {
+      showConfirmBanner('已在上班中，未重複打卡', '上班時間 ' + formatTime(startTime) + '，目前淨工時 ' + calculateNetHours(startTime, now, settings).toFixed(2) + ' 小時。', true);
+    } else {
+      var t = doClockIn(now);
+      showConfirmBanner('🟢 上班打卡成功', formatDate(t) + ' ' + formatTime(t) + ' 已開始計時。', false);
+    }
+  } else if (action === 'clockout') {
+    if (!startTime) {
+      showConfirmBanner('目前未上班，未打下班卡', '沒有進行中的班次，這次沒有產生紀錄。', true);
+    } else {
+      var r = doClockOut(now);
+      showConfirmBanner('🔴 下班打卡成功', r.record.date + ' ' + r.record.time + '，淨工時 ' + r.netHours.toFixed(2) + ' 小時。', false);
+    }
+  } else if (action === 'toggle') {
+    if (!startTime) {
+      var t2 = doClockIn(now);
+      showConfirmBanner('🟢 上班打卡成功', formatDate(t2) + ' ' + formatTime(t2) + ' 已開始計時。', false);
+    } else {
+      var r2 = doClockOut(now);
+      showConfirmBanner('🔴 下班打卡成功', r2.record.date + ' ' + r2.record.time + '，淨工時 ' + r2.netHours.toFixed(2) + ' 小時。', false);
+    }
+  }
+}
+
+/* ===== 忘打下班卡 ===== */
+function openForgotModal() {
+  if (!startTime) return;
+  var now = new Date();
+  $('forgotDetail').textContent = '這一班從 ' + formatDate(startTime) + ' ' + formatTime(startTime) +
+    ' 開始，已超過 ' + ((now - startTime) / 3600000).toFixed(1) + ' 小時還沒打下班卡。';
+  var def = new Date(startTime.getFullYear(), startTime.getMonth(), startTime.getDate(), 18, 30, 0, 0);
+  if (def <= startTime) def = new Date(startTime.getTime() + 8 * 3600000);
+  $('forgotEndInput').value = formatDate(def) + 'T' + formatTime(def);
+  $('forgotModal').classList.add('show');
+}
+function closeForgotModal() { $('forgotModal').classList.remove('show'); }
+
+/* ===== 月曆與明細 ===== */
+function renderCalendar() {
+  var year = currentViewDate.getFullYear(), month = currentViewDate.getMonth();
+  $('calendarMonthLabel').textContent = year + ' 年 ' + (month + 1) + ' 月';
+  $('currentMonthTitle').textContent = (month + 1) + ' 月累積淨工時';
+  var logs = loadLogs();
+  var prefix = year + '-' + pad2(month + 1);
+  var monthLogs = logs.filter(function (l) { return String(l.date).indexOf(prefix) === 0; });
+  var monthHours = monthLogs.reduce(function (s, l) { return s + Number(l.hours || 0); }, 0);
+  var perDayMap = {};
+  monthLogs.forEach(function (l) { perDayMap[l.date] = (perDayMap[l.date] || 0) + Number(l.hours || 0); });
+  var perDay = Object.keys(perDayMap).sort().map(function (d) { return { date: d, hours: perDayMap[d] }; });
+  currentCalculatedSalary = Math.round(monthHours * hourlyRate(settings));
+  currentMonthStats = { year: year, month: month + 1, days: perDay.length, hours: monthHours, salary: currentCalculatedSalary, perDay: perDay };
+  $('monthTotalHours').innerHTML = monthHours.toFixed(2) + ' <small>小時</small>';
+  $('monthDaysText').textContent = '出勤 ' + perDay.length + ' 天';
+  updateSalaryDisplay();
+
+  var firstDay = new Date(year, month, 1).getDay();
+  var daysInMonth = new Date(year, month + 1, 0).getDate();
+  var todayStr = formatDate(new Date());
+  var html = '';
+  for (var i = 0; i < firstDay; i++) html += '<div></div>';
+  for (var day = 1; day <= daysInMonth; day++) {
+    var dateStr = prefix + '-' + pad2(day);
+    var dayTotal = perDayMap[dateStr] || 0;
+    var cls = 'calendar-day' + (dateStr === selectedDateStr ? ' selected' : (dateStr === todayStr ? ' today' : ''));
+    html += '<button type="button" class="' + cls + '" data-date="' + dateStr + '"><span>' + day + '</span>' +
+      (dayTotal > 0 ? '<span class="hours-tag">' + dayTotal.toFixed(1) + 'h</span>' : '<span class="hours-spacer"></span>') +
+      '</button>';
+  }
+  $('calendarGrid').innerHTML = html;
+}
+function renderDayLogs(dateStr) {
+  $('selectedDateTitle').textContent = dateStr + ' 打卡明細';
+  var dayLogs = loadLogs().filter(function (l) { return l.date === dateStr; });
+  var container = $('dayLogList');
+  if (!dayLogs.length) {
+    container.innerHTML = '<div class="empty">當天尚無紀錄</div>';
+    return;
+  }
+  container.innerHTML = dayLogs.map(function (log) {
+    return '<div class="log-row"><div class="log-time">' + escapeHtml(log.time) + '</div>' +
+      '<div style="display:flex;align-items:center;gap:4px">' +
+      '<span class="log-hours">' + escapeHtml(Number(log.hours).toFixed(2)) + ' 小時</span>' +
+      '<button type="button" class="icon-btn edit" data-edit-id="' + escapeHtml(log.id) + '" title="編輯" aria-label="編輯這筆紀錄">✏️</button>' +
+      '<button type="button" class="icon-btn" data-delete-id="' + escapeHtml(log.id) + '" title="刪除" aria-label="刪除這筆紀錄">🗑</button>' +
+      '</div></div>';
+  }).join('');
+}
+function deleteLog(id) {
+  if (!confirm('確定要刪除這筆紀錄嗎？')) return;
+  saveLogs(loadLogs().filter(function (l) { return String(l.id) !== String(id); }));
+  refreshAll();
+  showToast('已刪除該筆打卡紀錄');
+}
+
+/* ===== 補打卡／編輯 ===== */
+function openManualModal(log) {
+  editingLogId = log ? String(log.id) : null;
+  $('manualModalTitle').textContent = log ? '編輯打卡紀錄' : '手動補打卡';
+  $('manualLunchHint').textContent = '系統將自動扣除午休 ' + settings.lunchStart + '~' + settings.lunchEnd + ' 的重疊時數。';
+  if (log) {
+    var r = parseLogRange(log);
+    $('manualDate').value = log.date;
+    $('manualStartTime').value = r ? r.start : '09:00';
+    $('manualEndTime').value = r ? r.end : '18:00';
+  } else {
+    $('manualDate').value = selectedDateStr || formatDate(new Date());
+    $('manualStartTime').value = '09:00';
+    $('manualEndTime').value = '18:00';
+  }
+  $('manualModal').classList.add('show');
+}
+function closeManualModal() { $('manualModal').classList.remove('show'); editingLogId = null; }
+function saveManualLog() {
+  var dateVal = $('manualDate').value;
+  var startVal = $('manualStartTime').value;
+  var endVal = $('manualEndTime').value;
+  if (!dateVal || !startVal || !endVal) { alert('請完整填寫日期與時間！'); return; }
+  var startDt = new Date(dateVal + 'T' + startVal);
+  var endDt = new Date(dateVal + 'T' + endVal);
+  if (isNaN(startDt.getTime()) || isNaN(endDt.getTime())) { alert('日期或時間格式錯誤！'); return; }
+  if (endDt <= startDt) { alert('下班時間必須晚於上班時間！'); return; }
+
+  var logs = loadLogs();
+  var overlap = findOverlap(logs, dateVal, timeToMinutes(startVal), timeToMinutes(endVal), editingLogId);
+  if (!overlap && startTime && formatDate(startTime) === dateVal) {
+    var curStart = startTime.getHours() * 60 + startTime.getMinutes();
+    var now = new Date();
+    var curEnd = (formatDate(now) === dateVal) ? now.getHours() * 60 + now.getMinutes() : 24 * 60;
+    if (rangesOverlap(timeToMinutes(startVal), timeToMinutes(endVal), curStart, Math.max(curEnd, curStart + 1))) {
+      overlap = { time: formatTime(startTime) + ' ~（上班中）' };
+    }
+  }
+  if (overlap && !confirm('⚠️ 這段時間與既有紀錄「' + overlap.time + '」重疊。\n仍要儲存嗎？（按取消就不存）')) return;
+
+  var netHours = calculateNetHours(startDt, endDt, settings);
+  if (editingLogId) {
+    var found = false;
+    logs = logs.map(function (l) {
+      if (String(l.id) === editingLogId) {
+        found = true;
+        return { id: l.id, date: dateVal, time: startVal + ' ~ ' + endVal, hours: netHours.toFixed(2) };
       }
-
-      let netMs = Math.max(0, totalMs - deductionMs);
-      return (netMs / (1000 * 60 * 60));
-    }
-
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      if (!toast) return;
-      toast.innerText = msg;
-      toast.classList.remove('opacity-0');
-      setTimeout(() => toast.classList.add('opacity-0'), 2500);
-    }
-
-    function toggleSalaryVisibility() {
-      isSalaryVisible = !isSalaryVisible;
-      localStorage.setItem('pt_salary_visible', isSalaryVisible);
-      updateSalaryDisplay();
-    }
-
-    function updateSalaryDisplay() {
-      const salaryEl = document.getElementById('monthTotalSalary');
-      const salaryTitleEl = document.getElementById('salaryTitle');
-      const eyeIconEl = document.getElementById('salaryEyeIcon');
-
-      if (!salaryEl || !eyeIconEl) return;
-
-      if (isSalaryVisible) {
-        if (salaryTitleEl) salaryTitleEl.innerText = '當月預估薪資';
-        salaryEl.innerText = `$${currentCalculatedSalary.toLocaleString()}`;
-        eyeIconEl.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
-      } else {
-        if (salaryTitleEl) salaryTitleEl.innerText = '••••••';
-        salaryEl.innerText = '••••••';
-        eyeIconEl.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
-      }
-    }
-
-    function updateDisplay() {
-      const todayStr = formatDate(new Date());
-      const logs = JSON.parse(localStorage.getItem('pt_logs') || '[]');
-      let todayFinishedHours = logs
-        .filter(l => l.date === todayStr)
-        .reduce((sum, l) => sum + Number(l.hours), 0);
-
-      const statusBadge = document.getElementById('statusBadge');
-      const timer = document.getElementById('timer');
-      const todayTotalText = document.getElementById('todayTotalText');
-      const clockBtn = document.getElementById('clockBtn');
-      const clockBtnIcon = document.getElementById('clockBtnIcon');
-      const clockBtnText = document.getElementById('clockBtnText');
-      const editBox = document.getElementById('editCurrentStartTimeBox');
-
-      if (!statusBadge || !timer || !todayTotalText || !clockBtn) return;
-
-      if (!startTime) {
-        statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-500"></span> 尚未上班';
-        statusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 mb-3";
-        timer.innerText = "00:00:00";
-        todayTotalText.innerText = `今日累積淨工時：${todayFinishedHours.toFixed(2)} 小時`;
-        
-        if (editBox) editBox.classList.add('hidden');
-        if (clockBtnText) clockBtnText.innerText = "上班打卡";
-        if (clockBtnIcon) {
-          clockBtnIcon.setAttribute('viewBox', '0 0 24 24');
-          clockBtnIcon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"/>';
-        }
-        clockBtn.className = "w-full mt-5 py-4 rounded-2xl text-white font-bold text-base shadow-lg transition-all active:scale-95 bg-blue-600 hover:bg-blue-500 flex items-center justify-center gap-2";
-      } else {
-        const now = new Date();
-        const diffSec = Math.max(0, Math.floor((now - startTime) / 1000));
-        const hrs = String(Math.floor(diffSec / 3600)).padStart(2, '0');
-        const mins = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
-        const secs = String(diffSec % 60).padStart(2, '0');
-
-        const currentShiftNetHours = calculateNetHours(startTime, now);
-        const totalToday = todayFinishedHours + currentShiftNetHours;
-
-        const startTimeStr = startTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-        statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> 上班中 (${startTimeStr})`;
-        statusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-950 text-emerald-300 border border-emerald-800/50 mb-3";
-        timer.innerText = `${hrs}:${mins}:${secs}`;
-        todayTotalText.innerText = `今日累積淨工時：${totalToday.toFixed(2)} 小時 (已扣午休)`;
-        
-        if (editBox) editBox.classList.remove('hidden');
-        if (clockBtnText) clockBtnText.innerText = "下班打卡";
-        if (clockBtnIcon) {
-          clockBtnIcon.setAttribute('viewBox', '0 0 24 24');
-          clockBtnIcon.innerHTML = '<rect x="6" y="6" width="12" height="12" rx="2"/>';
-        }
-        clockBtn.className = "w-full mt-5 py-4 rounded-2xl text-white font-bold text-base shadow-lg transition-all active:scale-95 bg-rose-600 hover:bg-rose-500 flex items-center justify-center gap-2";
-      }
-    }
-
-    // 修正上班時間 Modal 邏輯
-    function openEditCurrentModal() {
-      if (!startTime) return;
-      const h = String(startTime.getHours()).padStart(2, '0');
-      const m = String(startTime.getMinutes()).padStart(2, '0');
-      const input = document.getElementById('newCurrentStartTimeInput');
-      if (input) input.value = `${h}:${m}`;
-      const modal = document.getElementById('editCurrentModal');
-      if (modal) modal.classList.remove('hidden');
-    }
-
-    function closeEditCurrentModal() {
-      const modal = document.getElementById('editCurrentModal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    function confirmEditCurrentStartTime() {
-      if (!startTime) return;
-      const inputVal = document.getElementById('newCurrentStartTimeInput').value;
-      if (!inputVal) {
-        alert("請選擇時間！");
-        return;
-      }
-
-      const [newH, newM] = inputVal.split(':').map(Number);
-      if (!isNaN(newH) && !isNaN(newM)) {
-        const newStart = new Date(startTime);
-        newStart.setHours(newH, newM, 0, 0);
-        startTime = newStart;
-        localStorage.setItem('pt_startTime', startTime.toISOString());
-        closeEditCurrentModal();
-        updateDisplay();
-        showToast(`已成功將上班時間修正為 ${inputVal}！`);
-      }
-    }
-
-    function toggleClock(silent = false) {
-      if (!startTime) {
-        startTime = new Date();
-        localStorage.setItem('pt_startTime', startTime.toISOString());
-        timerInterval = setInterval(updateDisplay, 1000);
-        if (silent) showToast("🟢 上班打卡成功！");
-      } else {
-        const endTime = new Date();
-        const netHours = calculateNetHours(startTime, endTime).toFixed(2);
-
-        const record = {
-          id: String(Date.now()),
-          date: formatDate(startTime),
-          time: `${startTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} ~ ${endTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`,
-          hours: netHours
-        };
-
-        let logs = JSON.parse(localStorage.getItem('pt_logs') || '[]');
-        logs.unshift(record);
-        localStorage.setItem('pt_logs', JSON.stringify(logs));
-
-        localStorage.removeItem('pt_startTime');
-        startTime = null;
-        clearInterval(timerInterval);
-        if (silent) showToast("🔴 下班打卡成功！");
-      }
-      updateDisplay();
-      renderCalendar();
-      renderDayLogs(selectedDateStr);
-    }
-
-    function openModal() {
-      document.getElementById('manualDate').value = formatDate(new Date());
-      document.getElementById('manualModal').classList.remove('hidden');
-    }
-    function closeModal() {
-      document.getElementById('manualModal').classList.add('hidden');
-    }
-    function saveManualLog() {
-      const dateVal = document.getElementById('manualDate').value;
-      const startVal = document.getElementById('manualStartTime').value;
-      const endVal = document.getElementById('manualEndTime').value;
-
-      if (!dateVal || !startVal || !endVal) {
-        alert("請完整填寫日期與時間！");
-        return;
-      }
-
-      const startDt = new Date(`${dateVal}T${startVal}`);
-      const endDt = new Date(`${dateVal}T${endVal}`);
-      const netHours = calculateNetHours(startDt, endDt).toFixed(2);
-
-      if (endDt <= startDt) {
-        alert("下班時間必須晚於上班時間！");
-        return;
-      }
-
-      const record = {
-        id: String(Date.now()),
-        date: dateVal,
-        time: `${startVal} ~ ${endVal}`,
-        hours: netHours
-      };
-
-      let logs = JSON.parse(localStorage.getItem('pt_logs') || '[]');
-      logs.unshift(record);
-      localStorage.setItem('pt_logs', JSON.stringify(logs));
-
-      closeModal();
-      updateDisplay();
-      renderCalendar();
-      renderDayLogs(selectedDateStr);
-      showToast("已手動補入打卡紀錄！");
-    }
-
-    function deleteLog(id) {
-      if (confirm("確定要刪除這筆紀錄嗎？")) {
-        let logs = JSON.parse(localStorage.getItem('pt_logs') || '[]');
-        logs = logs.filter(l => String(l.id) !== String(id));
-        localStorage.setItem('pt_logs', JSON.stringify(logs));
-        updateDisplay();
-        renderCalendar();
-        renderDayLogs(selectedDateStr);
-        showToast("已刪除該筆打卡紀錄");
-      }
-    }
-
-    function renderCalendar() {
-      const calendarMonthLabel = document.getElementById('calendarMonthLabel');
-      const currentMonthTitle = document.getElementById('currentMonthTitle');
-      const monthTotalHours = document.getElementById('monthTotalHours');
-      const grid = document.getElementById('calendarGrid');
-
-      if (!grid) return;
-
-      const year = currentViewDate.getFullYear();
-      const month = currentViewDate.getMonth();
-      if (calendarMonthLabel) calendarMonthLabel.innerText = `${year} 年 ${month + 1} 月`;
-      if (currentMonthTitle) currentMonthTitle.innerText = `${month + 1} 月累積淨工時`;
-
-      const firstDay = new Date(year, month, 1).getDay();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const logs = JSON.parse(localStorage.getItem('pt_logs') || '[]');
-
-      const currentMonthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
-      const monthLogs = logs.filter(l => l.date.startsWith(currentMonthPrefix));
-      const monthHours = monthLogs.reduce((sum, l) => sum + Number(l.hours), 0);
-
-      currentCalculatedSalary = Math.round(monthHours * HOURLY_RATE);
-
-      if (monthTotalHours) {
-        monthTotalHours.innerHTML = `${monthHours.toFixed(2)} <span class="text-xs text-slate-300">小時</span>`;
-      }
-      updateSalaryDisplay();
-
-      let gridHtml = '';
-
-      for (let i = 0; i < firstDay; i++) {
-        gridHtml += `<div class="calendar-day text-slate-700"></div>`;
-      }
-
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const dayLogs = logs.filter(l => l.date === dateStr);
-        const dayTotal = dayLogs.reduce((sum, l) => sum + Number(l.hours), 0);
-
-        const isSelected = dateStr === selectedDateStr;
-        const isToday = dateStr === formatDate(new Date());
-
-        let bgClass = "hover:bg-slate-800 text-slate-300";
-        if (isSelected) bgClass = "bg-blue-600 text-white font-bold ring-2 ring-blue-400";
-        else if (isToday) bgClass = "bg-slate-800 text-blue-400 font-bold border border-blue-500/30";
-
-        let dotHtml = dayTotal > 0 
-          ? `<span class="mt-1 text-[9px] px-1 bg-emerald-500/20 text-emerald-300 rounded font-normal">${dayTotal.toFixed(1)}h</span>` 
-          : `<span class="h-3"></span>`;
-
-        gridHtml += `
-          <div onclick="selectDate('${dateStr}')" class="calendar-day cursor-pointer text-xs ${bgClass}">
-            <span>${day}</span>
-            ${dotHtml}
-          </div>
-        `;
-      }
-
-      grid.innerHTML = gridHtml;
-    }
-
-    function selectDate(dateStr) {
-      selectedDateStr = dateStr;
-      renderCalendar();
-      renderDayLogs(dateStr);
-    }
-
-    function renderDayLogs(dateStr) {
-      const selectedDateTitle = document.getElementById('selectedDateTitle');
-      const container = document.getElementById('dayLogList');
-
-      if (!container) return;
-      if (selectedDateTitle) selectedDateTitle.innerText = `${dateStr} 打卡明細`;
-
-      const logs = JSON.parse(localStorage.getItem('pt_logs') || '[]');
-      const dayLogs = logs.filter(l => l.date === dateStr);
-
-      if (dayLogs.length === 0) {
-        container.innerHTML = `<div class="text-slate-500 text-center py-3">當天尚無紀錄</div>`;
-        return;
-      }
-
-      container.innerHTML = dayLogs.map(log => `
-        <div class="flex justify-between items-center p-2.5 bg-slate-800/60 rounded-xl border border-slate-700/50">
-          <div>
-            <div class="font-semibold text-slate-200">${log.time}</div>
-          </div>
-          <div class="flex items-center gap-3">
-            <span class="font-bold text-emerald-400">${log.hours} 小時</span>
-            <button onclick="deleteLog('${log.id}')" class="text-slate-500 hover:text-rose-400 p-1 cursor-pointer" title="刪除">
-              <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            </button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function changeMonth(offset) {
-      currentViewDate.setMonth(currentViewDate.getMonth() + offset);
-      renderCalendar();
-    }
-
-    function clearHistory() {
-      if (confirm("確定要清空所有紀錄嗎？")) {
-        localStorage.removeItem('pt_logs');
-        updateDisplay();
-        renderCalendar();
-        renderDayLogs(selectedDateStr);
-      }
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('action') === 'toggle') {
-        toggleClock(true);
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
+      return l;
     });
+    if (!found) { alert('找不到要編輯的紀錄，可能已被刪除，未儲存。'); return; }
+  } else {
+    logs.unshift({ id: String(Date.now()), date: dateVal, time: startVal + ' ~ ' + endVal, hours: netHours.toFixed(2) });
+  }
+  var wasEditing = !!editingLogId;
+  saveLogs(logs);
+  selectedDateStr = dateVal;
+  currentViewDate = new Date(dateVal + 'T12:00:00');
+  closeManualModal();
+  refreshAll();
+  showToast(wasEditing ? '已更新紀錄' : '已手動補入打卡紀錄！');
+}
 
-    if (startTime) timerInterval = setInterval(updateDisplay, 1000);
-    updateDisplay();
+/* ===== 修正今日上班時間 ===== */
+function openEditCurrentModal() {
+  if (!startTime) return;
+  $('newCurrentStartTimeInput').value = formatTime(startTime);
+  $('editCurrentModal').classList.add('show');
+}
+function closeEditCurrentModal() { $('editCurrentModal').classList.remove('show'); }
+
+/* ===== 月底對帳複製 ===== */
+function buildMonthCopyText() {
+  var s = currentMonthStats;
+  var lines = [
+    s.year + ' 年 ' + s.month + ' 月 PT 工時對帳',
+    '出勤天數：' + s.days + ' 天',
+    '總淨工時：' + s.hours.toFixed(2) + ' 小時',
+    '預估薪資：$' + s.salary.toLocaleString() + '（日薪 $' + settings.dailyRate.toLocaleString() +
+      ' ÷ ' + settings.targetHours + ' 小時，時薪 $' + Math.round(hourlyRate(settings) * 100) / 100 + '）'
+  ];
+  if (s.perDay.length) {
+    lines.push('每日明細：');
+    s.perDay.forEach(function (d) { lines.push(d.date + '：' + d.hours.toFixed(2) + ' 小時'); });
+  }
+  return lines.join('\n');
+}
+function copyMonthSummary() {
+  var text = buildMonthCopyText();
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    if (ok) showToast('已複製 ' + currentMonthStats.month + ' 月對帳文字');
+    else alert('複製失敗，瀏覽器不允許自動複製。對帳內容如下，請手動複製：\n\n' + text);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () {
+      showToast('已複製 ' + currentMonthStats.month + ' 月對帳文字');
+    }, fallback);
+  } else {
+    fallback();
+  }
+}
+
+/* ===== 備份匯出／匯入 ===== */
+function downloadFile(filename, content, mime) {
+  var blob = new Blob([content], { type: mime });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+function exportJson() {
+  var data = {
+    app: 'pt-clockin',
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    logs: loadLogs(),
+    startTime: startTime ? startTime.toISOString() : null,
+    settings: settings,
+    salaryVisible: isSalaryVisible
+  };
+  var now = new Date();
+  downloadFile('pt-clockin-backup-' + formatDate(now).replace(/-/g, '') + '-' + pad2(now.getHours()) + pad2(now.getMinutes()) + '.json',
+    JSON.stringify(data, null, 2), 'application/json');
+  showToast('已匯出 JSON 備份（' + data.logs.length + ' 筆紀錄）');
+}
+function exportCsv() {
+  var logs = loadLogs().slice().sort(function (a, b) {
+    return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0);
+  });
+  var rows = [['日期', '上班', '下班', '淨工時', '薪資']];
+  logs.forEach(function (l) {
+    var r = parseLogRange(l);
+    rows.push([
+      l.date,
+      r ? r.start : '',
+      r ? r.end : '',
+      Number(l.hours).toFixed(2),
+      Math.round(Number(l.hours) * hourlyRate(settings))
+    ]);
+  });
+  downloadFile('pt-clockin-all.csv',
+    '﻿' + rows.map(function (row) { return row.map(csvCell).join(','); }).join('\r\n'),
+    'text/csv;charset=utf-8');
+  showToast('已匯出 CSV（' + logs.length + ' 筆紀錄）');
+}
+function importJsonFile(file) {
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onerror = function () { alert('讀取檔案失敗，未匯入，現有紀錄未更動。'); };
+  reader.onload = function () {
+    var data;
+    try { data = JSON.parse(String(reader.result)); }
+    catch (e) { alert('匯入失敗：這不是有效的 JSON 檔，現有紀錄未更動。'); return; }
+    var result = validateImportedData(data);
+    if (!result.ok) { alert('匯入失敗：' + result.error + '\n現有紀錄未更動。'); return; }
+    var current = loadLogs();
+    var msg = '備份裡有 ' + result.logs.length + ' 筆紀錄' +
+      (result.settings ? '，並含設定（日薪 $' + result.settings.dailyRate + '、午休 ' + result.settings.lunchStart + '~' + result.settings.lunchEnd + '）' : '') +
+      (result.startTime ? '，並含一班上班中（' + formatDate(new Date(result.startTime)) + ' ' + formatTime(new Date(result.startTime)) + '）' : '') +
+      '。\n匯入會覆蓋目前的 ' + current.length + ' 筆紀錄，確定要還原嗎？';
+    if (!confirm(msg)) { showToast('已取消匯入'); return; }
+    saveLogs(result.logs);
+    if (result.settings) {
+      settings = result.settings;
+      storage.setItem('pt_settings', JSON.stringify(settings));
+      fillSettingsForm();
+    }
+    if (result.salaryVisible !== null) {
+      isSalaryVisible = result.salaryVisible;
+      storage.setItem('pt_salary_visible', String(isSalaryVisible));
+    }
+    if (result.startTime) {
+      startTime = new Date(result.startTime);
+      storage.setItem('pt_startTime', startTime.toISOString());
+    } else {
+      startTime = null;
+      storage.removeItem('pt_startTime');
+    }
+    startTimer();
+    refreshAll();
+    showToast('已還原 ' + result.logs.length + ' 筆紀錄');
+    if (startTime && isStaleShift(startTime, new Date())) openForgotModal();
+  };
+  reader.readAsText(file);
+}
+
+/* ===== 設定 ===== */
+function fillSettingsForm() {
+  $('settingDailyRate').value = settings.dailyRate;
+  $('settingTargetHours').value = settings.targetHours;
+  $('settingLunchStart').value = settings.lunchStart;
+  $('settingLunchEnd').value = settings.lunchEnd;
+}
+function saveSettingsFromForm() {
+  var dailyRate = Number($('settingDailyRate').value);
+  var targetHours = Number($('settingTargetHours').value);
+  var lunchStart = $('settingLunchStart').value;
+  var lunchEnd = $('settingLunchEnd').value;
+  if (!(dailyRate > 0)) { alert('日薪要大於 0。'); return; }
+  if (!(targetHours > 0 && targetHours <= 24)) { alert('目標工時要在 0 到 24 小時之間。'); return; }
+  if (timeToMinutes(lunchStart) === null || timeToMinutes(lunchEnd) === null) { alert('請填午休起訖時間。'); return; }
+  if (timeToMinutes(lunchEnd) <= timeToMinutes(lunchStart)) { alert('午休結束要晚於午休開始。'); return; }
+  settings = { dailyRate: dailyRate, targetHours: targetHours, lunchStart: lunchStart, lunchEnd: lunchEnd };
+  storage.setItem('pt_settings', JSON.stringify(settings));
+  refreshAll();
+  showToast('設定已儲存，時薪 $' + (Math.round(hourlyRate(settings) * 100) / 100));
+}
+function clearHistory() {
+  var count = loadLogs().length;
+  if (!count) { showToast('目前沒有紀錄可清空'); return; }
+  if (!confirm('確定要清空全部 ' + count + ' 筆打卡紀錄嗎？\n建議先匯出 JSON 備份，清空後無法復原。')) return;
+  var typed = prompt('二次確認：請輸入「清空」兩個字才會刪除。');
+  if (typed !== '清空') { showToast('未輸入「清空」，已取消，紀錄未更動'); return; }
+  saveLogs([]);
+  refreshAll();
+  showToast('已清空全部紀錄');
+}
+
+/* ===== 初始化 ===== */
+function init() {
+  fillSettingsForm();
+  $('clockBtn').addEventListener('click', toggleClock);
+  $('dismissConfirmBtn').addEventListener('click', hideConfirmBanner);
+  $('openManualBtn').addEventListener('click', function () { openManualModal(null); });
+  $('closeManualBtn').addEventListener('click', closeManualModal);
+  $('cancelManualBtn').addEventListener('click', closeManualModal);
+  $('saveManualBtn').addEventListener('click', saveManualLog);
+  document.querySelectorAll('[data-quick-target]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      $(btn.getAttribute('data-quick-target')).value = btn.getAttribute('data-quick-value');
+    });
+  });
+  $('openEditCurrentBtn').addEventListener('click', openEditCurrentModal);
+  $('closeEditCurrentBtn').addEventListener('click', closeEditCurrentModal);
+  $('cancelEditCurrentBtn').addEventListener('click', closeEditCurrentModal);
+  $('confirmEditCurrentBtn').addEventListener('click', function () {
+    if (!startTime) return;
+    var val = $('newCurrentStartTimeInput').value;
+    if (!val || timeToMinutes(val) === null) { alert('請選擇時間！'); return; }
+    var parts = val.split(':').map(Number);
+    var newStart = new Date(startTime);
+    newStart.setHours(parts[0], parts[1], 0, 0);
+    if (newStart > new Date()) { alert('上班時間不能晚於現在。'); return; }
+    startTime = newStart;
+    storage.setItem('pt_startTime', startTime.toISOString());
+    closeEditCurrentModal();
+    refreshAll();
+    showToast('已將上班時間修正為 ' + val);
+  });
+  $('prevMonthBtn').addEventListener('click', function () {
+    currentViewDate = new Date(currentViewDate.getFullYear(), currentViewDate.getMonth() - 1, 1);
+    renderCalendar();
+  });
+  $('nextMonthBtn').addEventListener('click', function () {
+    currentViewDate = new Date(currentViewDate.getFullYear(), currentViewDate.getMonth() + 1, 1);
+    renderCalendar();
+  });
+  $('calendarGrid').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-date]');
+    if (!btn) return;
+    selectedDateStr = btn.getAttribute('data-date');
     renderCalendar();
     renderDayLogs(selectedDateStr);
-  </script>
+  });
+  $('dayLogList').addEventListener('click', function (e) {
+    var editBtn = e.target.closest('[data-edit-id]');
+    var delBtn = e.target.closest('[data-delete-id]');
+    if (editBtn) {
+      var id = editBtn.getAttribute('data-edit-id');
+      var log = loadLogs().filter(function (l) { return String(l.id) === String(id); })[0];
+      if (log) openManualModal(log);
+    } else if (delBtn) {
+      deleteLog(delBtn.getAttribute('data-delete-id'));
+    }
+  });
+  $('toggleSalaryBtn').addEventListener('click', function () {
+    isSalaryVisible = !isSalaryVisible;
+    storage.setItem('pt_salary_visible', String(isSalaryVisible));
+    updateSalaryDisplay();
+  });
+  $('copyMonthBtn').addEventListener('click', copyMonthSummary);
+  $('saveSettingsBtn').addEventListener('click', saveSettingsFromForm);
+  $('resetSettingsBtn').addEventListener('click', function () {
+    settings = normalizeSettings(null);
+    storage.setItem('pt_settings', JSON.stringify(settings));
+    fillSettingsForm();
+    refreshAll();
+    showToast('已回復預設（日薪 2000、午休 12:00~13:30、目標 8 小時）');
+  });
+  $('exportJsonBtn').addEventListener('click', exportJson);
+  $('exportCsvBtn').addEventListener('click', exportCsv);
+  $('importJsonBtn').addEventListener('click', function () { $('importFileInput').click(); });
+  $('importFileInput').addEventListener('change', function (e) {
+    importJsonFile(e.target.files && e.target.files[0]);
+    e.target.value = '';
+  });
+  $('clearHistoryBtn').addEventListener('click', clearHistory);
+  $('confirmForgotBtn').addEventListener('click', function () {
+    if (!startTime) { closeForgotModal(); return; }
+    var val = $('forgotEndInput').value;
+    var endDt = val ? new Date(val) : null;
+    if (!endDt || isNaN(endDt.getTime())) { alert('請填補下班時間。'); return; }
+    if (endDt <= startTime) { alert('下班時間必須晚於上班時間（' + formatDate(startTime) + ' ' + formatTime(startTime) + '）。'); return; }
+    if (endDt > new Date()) { alert('下班時間不能晚於現在。'); return; }
+    var r = doClockOut(endDt);
+    closeForgotModal();
+    showConfirmBanner('🔴 已補打下班卡', r.record.date + ' ' + r.record.time + '，淨工時 ' + r.netHours.toFixed(2) + ' 小時。', false);
+  });
+  $('cancelShiftBtn').addEventListener('click', function () {
+    if (!confirm('確定取消這一班？不會留下任何紀錄。')) return;
+    startTime = null;
+    storage.removeItem('pt_startTime');
+    startTimer();
+    closeForgotModal();
+    refreshAll();
+    showToast('已取消該班次，未留紀錄');
+  });
+  $('laterForgotBtn').addEventListener('click', closeForgotModal);
+
+  refreshAll();
+  startTimer();
+
+  var params = new URLSearchParams(window.location.search);
+  var action = params.get('action');
+  if (action === 'clockin' || action === 'clockout' || action === 'toggle') {
+    handleAutoAction(action);
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  } else if (startTime && isStaleShift(startTime, new Date())) {
+    openForgotModal();
+  }
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* 離線快取註冊失敗不影響打卡 */ });
+  }
+}
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+}
+/* 供靜態驗算抽查（不影響使用） */
+if (typeof window !== 'undefined') {
+  window.PTClockin = {
+    calculateNetHours: calculateNetHours, projectedEndTime: projectedEndTime,
+    findOverlap: findOverlap, isStaleShift: isStaleShift,
+    validateImportedData: validateImportedData, normalizeSettings: normalizeSettings,
+    parseLogRange: parseLogRange, DEFAULT_SETTINGS: DEFAULT_SETTINGS
+  };
+}
+</script>
 </body>
 </html>
